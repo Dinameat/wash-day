@@ -6,7 +6,7 @@
 
 A small, educational Python CLI project that plans laundry day from a **synthetic** wardrobe: which items go in which machine load, in what order, how much water and money it costs, and what has to be hand-washed.
 
-> **Status:** v0.1.0 working. `wash_day.py` and 31 unit tests are in place and passing. All data is made up for practice, not a real wardrobe, real wash programs or real utility prices. Standard library only, Python 3.9+.
+> **Status:** v0.1.0 working. `wash_day.py` and 36 unit tests are in place and passing. All data is made up for practice, not a real wardrobe, real wash programs or real utility prices. Standard library only, Python 3.9+.
 
 ## Why this project
 Capsule Mixer chose outfits from a wardrobe; WearLedger looked at what was actually worn; FabricYield estimated fabric before cutting. WashDay looks after the clothes: a wardrobe only lasts if it is washed without ruining it.
@@ -53,7 +53,7 @@ Commands:
 - `summary` — totals, loads, water, cost, the fullest load and the wash order.
 - `loads` — every machine load, in wash order.
 - `programs` — how many loads each wash program runs, with its water and cost.
-- `group GROUP` — one colour group (`white`, `light`, `colour` or `dark`): loads, water, cost and hand-wash items.
+- `group GROUP` — one colour group (`white`, `light`, `colour` or `dark`; letter case is ignored): loads, water, cost and hand-wash items.
 
 Flags: `--garments PATH`, `--programs PATH` (defaults: `data/garments.csv` and `data/wash_programs.csv` next to the script), `--capacity 6000` (load capacity in grams, default 6000, must be a positive whole number), `--json` (machine-readable output for any command). Flags work before or after the command name.
 
@@ -64,7 +64,7 @@ Exit codes: `0` success, `1` CLI usage error (unknown command, bad flag, non-num
 - **Hand wash:** garments with `hand_wash = yes` never enter a machine load; they are listed separately and not counted toward capacity or water.
 - **Packing:** within a group, garments are packed in file order into the current load until the next garment would push it over the capacity (default 6000 g); then a new load starts. This is a simple first-fit-in-order rule, not an optimiser.
 - **Temperature:** a load is washed at the lowest `max_temp_c` among its garments, using the program with that temperature.
-- **Water and cost:** each load uses its program's water (litres) and cost (EUR); totals are the sum over all loads.
+- **Water and cost:** each load uses its program's water (litres) and cost (EUR); totals are the sum over all loads, using `math.fsum` so floating-point noise does not pile up. Costs are rounded to cents half up (0.125 EUR → 0.13 EUR).
 - **Fill %:** load weight ÷ capacity × 100.
 - **Water per kg:** total litres ÷ machine-washable weight in kg.
 - **Ties:** the fullest load keeps the earliest load if two are equal.
@@ -98,11 +98,11 @@ The program stops with exit code `2` and a clear message on stderr when:
 - there are no garments or no wash programs;
 - a row has the wrong number of fields, or an empty ID, item name or program name;
 - an `item_id` or `temp_c` is duplicated;
-- `color_group` is not one of the four groups, `max_temp_c` or `temp_c` is not 30/40/60, or `hand_wash` is not `yes`/`no`;
+- `color_group` is not one of the four groups (letter case is ignored), `max_temp_c` or `temp_c` is not 30/40/60, or `hand_wash` is not `yes`/`no`;
 - a weight is not a positive number, a cost is negative (zero is allowed, e.g. a free cycle), or water is not positive;
 - a garment needs a temperature that has no program, or weighs more than the capacity;
-- `--capacity` is not a positive whole number of grams (non-numeric `--capacity` is a usage error, exit `1`);
-- `group` names an unknown colour group or one with no garments in the data.
+- `--capacity` is not a positive whole number of grams (checked with `Decimal`, so fractional grams are rejected; non-numeric `--capacity` is a usage error, exit `1`);
+- the `group` argument names an unknown colour group or one with no garments in the data.
 
 Files saved from Excel with a UTF-8 BOM are read correctly, and extra columns beyond the required ones are ignored.
 

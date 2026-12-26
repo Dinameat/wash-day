@@ -10,7 +10,7 @@ One row per garment that needs washing.
 |---|---|---|
 | `item_id` | text | Unique, not empty, e.g. `ITM_03` |
 | `item_name` | text | Not empty, e.g. `white cotton t-shirt` |
-| `color_group` | text | One of `white`, `light`, `colour`, `dark` (see below) |
+| `color_group` | text | One of `white`, `light`, `colour`, `dark` (see below; letter case is ignored) |
 | `max_temp_c` | integer | Maximum wash temperature in °C; must be `30`, `40` or `60` |
 | `weight_g` | number | Dry weight of one item in grams; must be positive |
 | `hand_wash` | yes/no | `yes` means hand wash only; `no` means machine washable |
@@ -47,6 +47,7 @@ A program is only used if at least one garment needs it. If a garment's temperat
 
 - **Capacity:** one machine load holds at most **6000 g** of dry laundry.
 - **Packing:** within each colour group, garments are packed in input order into the current load until the next garment would exceed the capacity; then a new load starts. This is a simple first-fit-in-order rule, not an optimiser.
+- **Money rounding:** costs are rounded to cents half up (0.125 EUR → 0.13 EUR); sums use `math.fsum` so float noise does not accumulate.
 - **Load temperature:** the minimum `max_temp_c` of the garments in the load.
 - **Program:** the program whose `temp_c` equals the load temperature.
 - **Water and cost:** a load uses the water and cost of its program. Totals are the sum over all loads; nothing is shared between loads.
@@ -66,6 +67,6 @@ The program stops with `Error: ...` on stderr when:
 - `hand_wash` is not `yes` or `no`;
 - a weight is not a positive number, or a cost is negative, or water is not positive;
 - a garment needs a temperature that has no program;
-- `--capacity` is not a positive whole number of grams, or `--group` / `--color` is not a known colour group.
+- `--capacity` is not a positive whole number of grams, or the `group` argument is not a known colour group (`white`, `light`, `colour`, `dark`; upper/lower case is ignored).
 
 Non-numeric option values (such as `--capacity abc`) are usage errors and exit with code 1.

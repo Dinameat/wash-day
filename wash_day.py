@@ -16,6 +16,7 @@ import json
 import math
 import sys
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, NoReturn
 
@@ -130,20 +131,41 @@ def _parse_choice_int(raw: str, field: str, context: str, allowed: tuple[int, ..
 
 
 def validate_capacity_g(capacity_g: float) -> float:
-    if not math.isfinite(capacity_g) or capacity_g <= 0 or capacity_g != int(capacity_g):
+    """Capacity must be a positive whole number of grams.
+
+    Checked through Decimal(str(...)) so float artefacts (and values far above
+    2**53, where float cannot represent every integer) cannot slip through.
+    """
+    if not math.isfinite(capacity_g):
         raise WashDataError(
             f"Invalid --capacity value: {capacity_g!r} (must be a positive whole number of grams)"
         )
-    return float(int(capacity_g))
+    try:
+        exact = Decimal(str(capacity_g))
+    except InvalidOperation:
+        raise WashDataError(
+            f"Invalid --capacity value: {capacity_g!r} (must be a positive whole number of grams)"
+        ) from None
+    if exact <= 0 or exact != exact.to_integral_value():
+        raise WashDataError(
+            f"Invalid --capacity value: {capacity_g!r} (must be a positive whole number of grams)"
+        )
+    return float(exact)
 
 
 def validate_color_group(group: str) -> str:
-    cleaned = group.strip()
+    """Accept the four groups in any letter case, e.g. WHITE, Light or dark."""
+    cleaned = group.strip().lower()
     if cleaned not in COLOR_ORDER:
         raise WashDataError(
             f"Unknown colour group: {group!r} (choose from {', '.join(COLOR_ORDER)})"
         )
     return cleaned
+
+
+def round_money(value: float) -> float:
+    """Round EUR to cents, half up (0.125 -> 0.13), ignoring binary float noise."""
+    return float(Decimal(str(round(value, 6))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
 # --------------------------------------------------------------------------- #
@@ -225,7 +247,7 @@ def load_garments(path: Path) -> list[Garment]:
                 item_name = row["item_name"].strip()
                 if not item_name:
                     raise WashDataError(f"{context}: empty item_name for {item_id}")
-                color_group = row["color_group"].strip()
+                color_group = row["color_group"].strip().lower()
                 if color_group not in COLOR_ORDER:
                     raise WashDataError(
                         f"{context}: invalid color_group {row['color_group']!r} for {item_id} "
@@ -314,7 +336,7 @@ def _make_load(
         temp_c=temp_c,
         program=programs[temp_c],
         items=tuple(items),
-        weight_g=sum(item.weight_g for item in items),
+        weight_g=math.fsum(item.weight_g for item in items),
     )
 
 
@@ -331,7 +353,7 @@ def _load_row(load: Load, capacity_g: float) -> dict[str, Any]:
         "weight_g": round(load.weight_g, 1),
         "fill_pct": round(load.weight_g / capacity_g * 100.0, 2),
         "water_l": round(load.program.water_l, 1),
-        "cost_eur": round(load.program.cost_eur, 2),
+        "cost_eur": round_money(load.program.cost_eur),
     }
 
 
@@ -346,7 +368,7 @@ def _program_rows(loads: list[Load], programs: dict[int, WashProgram]) -> list[d
                 "program_name": program.program_name,
                 "loads": len(used),
                 "water_l": round(len(used) * program.water_l, 1),
-                "cost_eur": round(len(used) * program.cost_eur, 2),
+                "cost_eur": round_money(len(used) * program.cost_eur),
             }
         )
     return rows
@@ -362,9 +384,9 @@ def _group_rows(loads: list[Load]) -> list[dict[str, Any]]:
             {
                 "color_group": group,
                 "loads": len(group_loads),
-                "weight_g": round(sum(load.weight_g for load in group_loads), 1),
-                "water_l": round(sum(load.program.water_l for load in group_loads), 1),
-                "cost_eur": round(sum(load.program.cost_eur for load in group_loads), 2),
+                "weight_g": round(math.fsum(load.weight_g for load in group_loads), 1),
+                "water_l": round(math.fsum(load.program.water_l for load in group_loads), 1),
+                "cost_eur": round_money(math.fsum(load.program.cost_eur for load in group_loads)),
             }
         )
     return rows
@@ -376,11 +398,11 @@ def build_summary(
     loads = plan_loads(garments, programs, capacity_g)
     machine = [g for g in garments if not g.hand_wash]
     hand = [g for g in garments if g.hand_wash]
-    machine_weight = sum(g.weight_g for g in machine)
-    hand_weight = sum(g.weight_g for g in hand)
+    machine_weight = math.fsum(g.weight_g for g in machine)
+    hand_weight = math.fsum(g.weight_g for g in hand)
     total_weight = machine_weight + hand_weight
-    total_water = sum(load.program.water_l for load in loads)
-    total_cost = sum(load.program.cost_eur for load in loads)
+    total_water = math.fsum(load.program.water_l for load in loads)
+    total_cost = math.fsum(load.program.cost_eur for load in loads)
 
     fullest: dict[str, Any] | None = None
     if loads:
@@ -407,7 +429,7 @@ def build_summary(
         "total_weight_kg": round(total_weight / G_PER_KG, 2),
         "loads": len(loads),
         "total_water_l": round(total_water, 1),
-        "total_cost_eur": round(total_cost, 2),
+        "total_cost_eur": round_money(total_cost),
         "water_per_kg_l": round(total_water / (machine_weight / G_PER_KG), 2)
         if machine_weight > 0
         else None,
@@ -450,11 +472,11 @@ def build_group_report(
         "garments": len(group_garments),
         "machine_items": len(machine),
         "hand_wash_items": len(hand),
-        "machine_weight_g": round(sum(g.weight_g for g in machine), 1),
-        "hand_wash_weight_g": round(sum(g.weight_g for g in hand), 1),
+        "machine_weight_g": round(math.fsum(g.weight_g for g in machine), 1),
+        "hand_wash_weight_g": round(math.fsum(g.weight_g for g in hand), 1),
         "loads": len(group_loads),
-        "water_l": round(sum(load.program.water_l for load in group_loads), 1),
-        "cost_eur": round(sum(load.program.cost_eur for load in group_loads), 2),
+        "water_l": round(math.fsum(load.program.water_l for load in group_loads), 1),
+        "cost_eur": round_money(math.fsum(load.program.cost_eur for load in group_loads)),
         "load_details": [_load_row(load, capacity_g) for load in group_loads],
         "hand_wash": [
             {

@@ -245,6 +245,53 @@ class WashDayTests(unittest.TestCase):
         self.assertEqual(payload["hand_wash_items"], 1)
         self.assertEqual(payload["machine_items"], 1)
 
+    def test_group_name_is_case_insensitive(self) -> None:
+        for spelling in ("WHITE", " Light ", "DaRk"):
+            with self.subTest(group=spelling):
+                code, out, err = _run(self._args("group", spelling))
+                self.assertEqual(code, 0, err)
+                self.assertIn(spelling.strip().lower() + " —", out)
+
+    def test_colour_group_in_csv_is_case_insensitive(self) -> None:
+        _write(self.garments_path, GARMENT_HEADER, ["g1,a,White,40,1000,no"])
+        code, out, err = _run(self._args("summary", "--json"))
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["fullest_load"]["color_group"], "white")
+
+    def test_capacity_edge_numbers(self) -> None:
+        # Whole numbers written with a decimal part are accepted; fractional grams are not.
+        self.assertEqual(wd.validate_capacity_g(6000.0), 6000.0)
+        self.assertEqual(wd.validate_capacity_g(1e15), 1e15)
+        for bad in (6000.5, 0.1, 1e-9, -6000, 1e308 * 10):
+            with self.subTest(capacity=bad):
+                with self.assertRaises(wd.WashDataError):
+                    wd.validate_capacity_g(bad)
+        # 2**53 + 1 is not representable as a float; Decimal(str(...)) sees the rounded value,
+        # so only values that are whole numbers in float form pass.
+        self.assertIn(wd.validate_capacity_g(float(2**53)), (float(2**53),))
+
+    def test_money_rounds_half_up(self) -> None:
+        self.assertEqual(wd.round_money(0.125), 0.13)
+        self.assertEqual(wd.round_money(0.1 * 3 * 0.35), 0.11)  # 0.105 EUR -> 0.11, not 0.10
+        _write(self.programs_path, PROGRAM_HEADER, ["40,odd price,0.35,55"])
+        _write(self.garments_path, GARMENT_HEADER, ["g1,a,white,40,1000,no"])
+        code, out, err = _run(self._args("summary", "--json"))
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["total_cost_eur"], 0.35)
+        self.assertEqual(json.loads(out)["programs"][0]["cost_eur"], 0.35)
+
+    def test_weight_sums_do_not_accumulate_float_noise(self) -> None:
+        # Ten items of 0.1 g: naive float sum gives 0.9999999999999999 -> rounds to 1.0 anyway,
+        # but 0.7 + 0.1 style weights must give the exact decimal total.
+        rows = [f"g{i},item {i},white,40,0.1,no" for i in range(10)]
+        _write(self.garments_path, GARMENT_HEADER, rows)
+        code, out, err = _run(self._args("summary", "--json"))
+        self.assertEqual(code, 0, err)
+        payload = json.loads(out)
+        self.assertEqual(payload["machine_weight_kg"], 0.0)  # 1 g = 0.001 kg -> 0.00
+        self.assertEqual(payload["hand_wash_weight_g"], 0.0)
+        self.assertEqual(payload["fullest_load"]["weight_g"], 1.0)
+
     # --- usage errors (exit code 1) -------------------------------------
     def test_unknown_command_exits_1(self) -> None:
         code, _, err = _run(self._args("nope"))
