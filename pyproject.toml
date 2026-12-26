@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wash-day"
+version = "0.1.0"
+description = "Educational CLI for planning laundry loads, water and cost from a synthetic wardrobe."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+authors = [
+    { name = "Dina Torabi", email = "dina.torabi@gmail.com" },
+]
+license = { text = "GPL-3.0-or-later" }
+classifiers = [
+    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+    "Programming Language :: Python :: 3",
+]
+
+[project.urls]
+Homepage = "https://github.com/Dinameat/wash-day"
+
+[project.scripts]
+wash-day = "wash_day:main"
+
+[tool.setuptools]
+py-modules = ["wash_day"]

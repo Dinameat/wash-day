@@ -1,0 +1,50 @@
+item_id,item_name,color_group,max_temp_c,weight_g,hand_wash
+ITM_01,white cotton bathrobe,white,60,950,no
+ITM_02,white cotton shirt,white,60,220,no
+ITM_03,white cotton t-shirt,white,60,180,no
+ITM_04,white ribbed tank top,white,60,110,no
+ITM_05,white cotton socks (pair),white,60,60,no
+ITM_06,white linen shirt,white,40,260,no
+ITM_07,white cotton blouse,white,40,190,no
+ITM_08,light grey hoodie,light,40,680,no
+ITM_09,light blue jeans,light,40,720,no
+ITM_10,light grey sweatshirt,light,40,600,no
+ITM_11,pale grey joggers,light,40,540,no
+ITM_12,beige chino trousers,light,40,520,no
+ITM_13,cream cotton pyjama set,light,40,520,no
+ITM_14,cream cotton sweater,light,40,480,no
+ITM_15,cream knit sweater,light,40,420,no
+ITM_16,cream cardigan,light,40,380,no
+ITM_17,pale blue denim shirt,light,40,310,no
+ITM_18,cream silk blouse,light,30,140,no
+ITM_19,pale grey wool cardigan,light,30,380,no
+ITM_20,red cotton dress,colour,40,450,no
+ITM_21,green cotton t-shirt,colour,40,170,no
+ITM_22,blue striped shirt,colour,40,230,no
+ITM_23,yellow cotton shorts,colour,40,210,no
+ITM_24,purple cotton hoodie,colour,40,640,no
+ITM_25,orange cotton dress,colour,40,420,no
+ITM_26,teal viscose dress,colour,30,380,no
+ITM_27,coral linen top,colour,30,180,no
+ITM_28,pink viscose skirt,colour,30,240,no
+ITM_29,black cotton t-shirt,dark,60,190,no
+ITM_30,charcoal cotton sweatshirt,dark,60,620,no
+ITM_31,dark grey cotton leggings,dark,60,230,no
+ITM_32,dark grey cotton socks (pair),dark,60,70,no
+ITM_33,dark denim jacket,dark,40,780,no
+ITM_34,black jeans,dark,40,740,no
+ITM_35,dark blue jeans,dark,40,730,no
+ITM_36,black hoodie,dark,40,700,no
+ITM_37,charcoal joggers,dark,40,560,no
+ITM_38,dark grey sweatpants,dark,40,540,no
+ITM_39,navy chinos,dark,40,500,no
+ITM_40,navy wool trousers,dark,40,480,no
+ITM_41,black cotton dress,dark,40,420,no
+ITM_42,dark grey merino sweater,dark,40,400,no
+ITM_43,navy cotton shirt,dark,40,250,no
+ITM_44,black cotton leggings,dark,40,230,no
+ITM_45,black cotton polo shirt,dark,40,220,no
+ITM_46,black cotton gym t-shirt,dark,40,190,no
+ITM_47,black lace bra,dark,30,80,yes
+ITM_48,cream cashmere scarf,light,30,120,yes
+ITM_49,red silk camisole,colour,30,90,yes
