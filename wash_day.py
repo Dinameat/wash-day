@@ -130,27 +130,45 @@ def _parse_choice_int(raw: str, field: str, context: str, allowed: tuple[int, ..
     return number
 
 
-def validate_capacity_g(capacity_g: float) -> float:
+def capacity_arg(text: str) -> str:
+    """argparse type for --capacity: reject non-numeric text as a usage error (exit 1).
+
+    The raw string is kept so validate_capacity_g can check it with Decimal
+    before any float conversion rounds it.
+    """
+    cleaned = text.strip()
+    try:
+        Decimal(cleaned)
+    except InvalidOperation:
+        raise argparse.ArgumentTypeError(f"invalid number: {text!r}") from None
+    return cleaned
+
+
+def validate_capacity_g(capacity: str | float) -> float:
     """Capacity must be a positive whole number of grams.
 
-    Checked through Decimal(str(...)) so float artefacts (and values far above
-    2**53, where float cannot represent every integer) cannot slip through.
+    Parsed with Decimal from the original text, so a value like
+    "6000.0000000000000001" is rejected instead of being rounded to 6000.0
+    by a float conversion first.
     """
-    if not math.isfinite(capacity_g):
-        raise WashDataError(
-            f"Invalid --capacity value: {capacity_g!r} (must be a positive whole number of grams)"
-        )
+    text = capacity if isinstance(capacity, str) else str(capacity)
     try:
-        exact = Decimal(str(capacity_g))
+        exact = Decimal(text.strip())
     except InvalidOperation:
         raise WashDataError(
-            f"Invalid --capacity value: {capacity_g!r} (must be a positive whole number of grams)"
+            f"Invalid --capacity value: {capacity!r} (must be a positive whole number of grams)"
         ) from None
-    if exact <= 0 or exact != exact.to_integral_value():
+    if not exact.is_finite() or exact <= 0 or exact != exact.to_integral_value():
         raise WashDataError(
-            f"Invalid --capacity value: {capacity_g!r} (must be a positive whole number of grams)"
+            f"Invalid --capacity value: {capacity!r} (must be a positive whole number of grams)"
         )
-    return float(exact)
+    value = float(exact)
+    if not math.isfinite(value):
+        # e.g. "1e400" is a whole decimal number but too large to use as a capacity.
+        raise WashDataError(
+            f"Invalid --capacity value: {capacity!r} (must be a positive whole number of grams)"
+        )
+    return value
 
 
 def validate_color_group(group: str) -> str:
@@ -164,8 +182,12 @@ def validate_color_group(group: str) -> str:
 
 
 def round_money(value: float) -> float:
-    """Round EUR to cents, half up (0.125 -> 0.13), ignoring binary float noise."""
-    return float(Decimal(str(round(value, 6))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    """Round EUR to cents, half up (0.125 -> 0.13), ignoring binary float noise.
+
+    round(value, 9) first turns 0.1 * 3 * 0.35 = 0.10499999999999999 into 0.105,
+    while keeping genuine fractions such as 0.1249996 intact (-> 0.12).
+    """
+    return float(Decimal(str(round(value, 9))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
 # --------------------------------------------------------------------------- #
@@ -595,8 +617,8 @@ def _add_common_options(
     )
     parser.add_argument(
         "--capacity",
-        type=float,
-        default=DEFAULT_CAPACITY_G if top_level else hidden_default,
+        type=capacity_arg,
+        default=str(int(DEFAULT_CAPACITY_G)) if top_level else hidden_default,
         help="Load capacity in grams (default: 6000)",
     )
     parser.add_argument(

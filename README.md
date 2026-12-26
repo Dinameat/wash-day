@@ -101,7 +101,7 @@ The program stops with exit code `2` and a clear message on stderr when:
 - `color_group` is not one of the four groups (letter case is ignored), `max_temp_c` or `temp_c` is not 30/40/60, or `hand_wash` is not `yes`/`no`;
 - a weight is not a positive number, a cost is negative (zero is allowed, e.g. a free cycle), or water is not positive;
 - a garment needs a temperature that has no program, or weighs more than the capacity;
-- `--capacity` is not a positive whole number of grams (checked with `Decimal`, so fractional grams are rejected; non-numeric `--capacity` is a usage error, exit `1`);
+- `--capacity` is not a positive whole number of grams (parsed from the raw text with `Decimal`, so `6000.0000000000000001` is rejected instead of being rounded to 6000; non-numeric `--capacity` is a usage error, exit `1`);
 - the `group` argument names an unknown colour group or one with no garments in the data.
 
 Files saved from Excel with a UTF-8 BOM are read correctly, and extra columns beyond the required ones are ignored.

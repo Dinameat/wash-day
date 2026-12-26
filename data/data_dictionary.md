@@ -67,6 +67,6 @@ The program stops with `Error: ...` on stderr when:
 - `hand_wash` is not `yes` or `no`;
 - a weight is not a positive number, or a cost is negative, or water is not positive;
 - a garment needs a temperature that has no program;
-- `--capacity` is not a positive whole number of grams, or the `group` argument is not a known colour group (`white`, `light`, `colour`, `dark`; upper/lower case is ignored).
+- `--capacity` is not a positive whole number of grams (the raw text is checked with `Decimal`, so fractional grams and over-precise values are rejected), or the `group` argument is not a known colour group (`white`, `light`, `colour`, `dark`; upper/lower case is ignored).
 
 Non-numeric option values (such as `--capacity abc`) are usage errors and exit with code 1.

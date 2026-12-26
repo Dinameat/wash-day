@@ -260,19 +260,27 @@ class WashDayTests(unittest.TestCase):
 
     def test_capacity_edge_numbers(self) -> None:
         # Whole numbers written with a decimal part are accepted; fractional grams are not.
-        self.assertEqual(wd.validate_capacity_g(6000.0), 6000.0)
-        self.assertEqual(wd.validate_capacity_g(1e15), 1e15)
-        for bad in (6000.5, 0.1, 1e-9, -6000, 1e308 * 10):
+        self.assertEqual(wd.validate_capacity_g("6000"), 6000.0)
+        self.assertEqual(wd.validate_capacity_g("6000.0"), 6000.0)
+        self.assertEqual(wd.validate_capacity_g("1e15"), 1e15)
+        for bad in ("6000.5", "0.1", "1e-9", "-6000", "0", "nan", "inf", "1e400"):
             with self.subTest(capacity=bad):
                 with self.assertRaises(wd.WashDataError):
                     wd.validate_capacity_g(bad)
-        # 2**53 + 1 is not representable as a float; Decimal(str(...)) sees the rounded value,
-        # so only values that are whole numbers in float form pass.
-        self.assertIn(wd.validate_capacity_g(float(2**53)), (float(2**53),))
+        # Checked from the raw text, so digits a float would round away still count.
+        with self.assertRaises(wd.WashDataError):
+            wd.validate_capacity_g("6000.0000000000000001")
+        code, _, err = _run(self._args("summary", "--capacity", "6000.0000000000000001"))
+        self.assertEqual(code, 2)
+        self.assertIn("Invalid --capacity value", err)
+        # Integers beyond 2**53 are whole numbers in decimal and accepted.
+        self.assertEqual(wd.validate_capacity_g(str(2**53 + 1)), float(2**53 + 1))
 
     def test_money_rounds_half_up(self) -> None:
         self.assertEqual(wd.round_money(0.125), 0.13)
         self.assertEqual(wd.round_money(0.1 * 3 * 0.35), 0.11)  # 0.105 EUR -> 0.11, not 0.10
+        # A real value just below half a cent must stay down; noise tolerance is 9 digits, not 6.
+        self.assertEqual(wd.round_money(0.1249996), 0.12)
         _write(self.programs_path, PROGRAM_HEADER, ["40,odd price,0.35,55"])
         _write(self.garments_path, GARMENT_HEADER, ["g1,a,white,40,1000,no"])
         code, out, err = _run(self._args("summary", "--json"))
@@ -305,7 +313,7 @@ class WashDayTests(unittest.TestCase):
     def test_non_numeric_capacity_is_usage_error(self) -> None:
         code, _, err = _run(self._args("summary", "--capacity", "abc"))
         self.assertEqual(code, 1)
-        self.assertIn("invalid float value", err)
+        self.assertIn("invalid number", err)
 
     def test_help_exits_0(self) -> None:
         code, out, _ = _run(["--help"])
